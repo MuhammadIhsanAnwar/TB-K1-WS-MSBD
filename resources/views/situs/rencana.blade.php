@@ -11,7 +11,7 @@
     $minat = $pref['minat'] ?? $kategoriTempat;
     $durasi = (int) ($pref['durasi'] ?? ($mode === 'manual' ? 8 : 4));
     $moda = $pref['moda'] ?? ['jalan', 'motor', 'mobil'];
-    $tujuan = $pref['tujuan'] ?? [];
+    $tujuan = $pref['tujuan'] ?? request()->query('tujuan', []);
     // bawaan: mulai dari posisi pengguna sekarang (dibaca browser saat rute disusun)
     $mulai = $pref['mulai'] ?? request()->query('mulai', 'lokasi');
 
@@ -94,6 +94,9 @@
                 <input type="hidden" name="mode" value="{{ $mode }}">
                 @if ($rencanaEdit)
                     <input type="hidden" name="edit" value="{{ $rencanaEdit['kode'] }}">
+                @endif
+                @if ($mode === 'manual')
+                    <input type="hidden" name="tujuan_dikirim" value="1">
                 @endif
 
                 @if ($mode === 'otomatis')

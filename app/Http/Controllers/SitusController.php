@@ -406,7 +406,7 @@ class SitusController extends Controller
             abort_unless($rencanaEdit !== null, 404);
         }
 
-        if ($request->hasAny(['minat', 'durasi', 'moda', 'tujuan', 'tujuan_dikirim'])) {
+        if ($request->hasAny(['minat', 'durasi', 'moda', 'tujuan_dikirim'])) {
             $mode = in_array($request->input('mode'), ['otomatis', 'manual'], true)
                 ? $request->input('mode')
                 : ($request->filled('tujuan') ? 'manual' : 'otomatis');

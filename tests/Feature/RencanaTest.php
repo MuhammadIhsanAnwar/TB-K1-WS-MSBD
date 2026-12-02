@@ -115,6 +115,17 @@ class RencanaTest extends TestCase
             ->assertDontSee('Pilih setidaknya satu tempat tujuan');
     }
 
+    public function test_manual_mode_link_preselects_its_destination_without_submitting_the_route(): void
+    {
+        $this->get('/rencana?mode=manual&mulai=lokasi&tujuan%5B0%5D=tujuan-satu')
+            ->assertOk()
+            ->assertSee('name="tujuan[]" value="tujuan-satu" checked', false)
+            ->assertSee('name="tujuan_dikirim" value="1"', false)
+            ->assertSee('name="moda[]" value="jalan" checked', false)
+            ->assertDontSee('data-peta-mode="rute"', false)
+            ->assertDontSee('Lokasimu belum terbaca.');
+    }
+
     public function test_automatic_mode_shows_preferences_but_not_manual_destinations(): void
     {
         $query = http_build_query([
