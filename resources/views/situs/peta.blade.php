@@ -43,8 +43,9 @@
             <div class="mv-peta-cari">
                 <div>
                     <label class="sr-only" for="cari-di-peta">Cari nama tempat atau kecamatan</label>
-                    <input id="cari-di-peta" type="search" placeholder="Cari tempat atau kecamatan…" autocomplete="off" data-peta-cari style="width:100%">
+                    <input id="cari-di-peta" type="search" placeholder="Cari tempat atau kecamatan…" autocomplete="off" data-peta-cari data-url="{{ route('cari.saran') }}" style="width:100%">
                 </div>
+                <span data-peta-cari-status role="status" aria-live="polite"></span>
                 <div>
                     <label class="sr-only" for="urut-peta">Urutkan tempat</label>
                     <select id="urut-peta" data-peta-urut>

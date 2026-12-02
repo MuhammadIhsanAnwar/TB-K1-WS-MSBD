@@ -5,7 +5,9 @@ namespace Tests\Unit;
 use App\Services\AIService;
 use App\Services\PostgreSQLService;
 use App\Services\TanyaMasNonovService;
+use App\Support\Katalog;
 use Mockery;
+use ReflectionProperty;
 use Tests\TestCase;
 
 class TanyaMasNonovRoutingTest extends TestCase
@@ -96,5 +98,49 @@ class TanyaMasNonovRoutingTest extends TestCase
         $this->assertSame('tourism_knowledge', $routing['intent']);
         $this->assertSame('sparql', $routing['source']);
         $this->assertTrue($routing['requires_database']);
+    }
+
+    public function test_free_tourism_recommendations_exclude_worship_and_unrelated_places(): void
+    {
+        config(['services.openrouter.api_key' => null]);
+        Katalog::forgetCache();
+        (new ReflectionProperty(Katalog::class, 'entities'))->setValue(null, [
+            'taman-gratis' => $this->tempat('taman-gratis', 'Taman Gratis', 'ruang-publik', true),
+            'museum-gratis' => $this->tempat('museum-gratis', 'Museum Gratis', 'museum', true),
+            'masjid-gratis' => $this->tempat('masjid-gratis', 'Masjid Gratis', 'religi', true),
+            'restoran-gratis' => $this->tempat('restoran-gratis', 'Restoran Gratis', 'kuliner', true),
+            'museum-berbayar' => $this->tempat('museum-berbayar', 'Museum Berbayar', 'museum', false),
+        ]);
+        $ai = Mockery::mock(AIService::class);
+        $postgres = Mockery::mock(PostgreSQLService::class);
+        $asisten = new TanyaMasNonovService($ai, $postgres);
+
+        try {
+            $wisata = $asisten->jawab('Rekomendasi tempat wisata gratis');
+            $ibadah = $asisten->jawab('Rekomendasi rumah ibadah');
+        } finally {
+            Katalog::forgetCache();
+        }
+
+        $this->assertSame(['Taman Gratis', 'Museum Gratis'], array_column($wisata['tempat'], 'nama'));
+        $this->assertStringContainsString('Taman Gratis', $wisata['teks'][0]);
+        $this->assertSame(['Masjid Gratis'], array_column($ibadah['tempat'], 'nama'));
+    }
+
+    private function tempat(string $slug, string $nama, string $kategori, bool $gratis): array
+    {
+        return [
+            'slug' => $slug,
+            'jenis' => 'tempat',
+            'nama' => $nama,
+            'kategori' => $kategori,
+            'akses_gratis' => $gratis,
+            'tiket' => [],
+            'ringkas' => '',
+            'foto' => null,
+            'kecamatan' => 'Medan Kota',
+            'lat' => 3.5,
+            'lng' => 98.6,
+        ];
     }
 }

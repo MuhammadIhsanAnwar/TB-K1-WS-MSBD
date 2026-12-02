@@ -311,6 +311,7 @@ function modeAlat(el) {
     const kosong = document.querySelector('[data-peta-kosong]');
     const tombolLebih = daftar.querySelector('[data-peta-lebih]');
     const inputCari = document.querySelector('[data-peta-cari]');
+    const statusCari = document.querySelector('[data-peta-cari-status]');
     const pilihUrut = document.querySelector('[data-peta-urut]');
     const lembar = document.querySelector('[data-lembar-peta]');
     const batasAwal = Number(daftar.dataset.batasAwal);
@@ -318,7 +319,7 @@ function modeAlat(el) {
     if (!Number.isInteger(batasAwal) || batasAwal < 0 || !Number.isInteger(ukuranBatch) || ukuranBatch < 1) {
         throw new Error('Batas tampilan daftar peta tidak valid.');
     }
-    const saring = { kategori: new Set(Object.keys(WARNA)), buka: false, tiket: false, teks: '', urut: 'bawaan' };
+    const saring = { kategori: new Set(Object.keys(WARNA)), buka: false, tiket: false, teks: '', hasilSparql: null, urut: 'bawaan' };
     const titikPusat = { lat: 3.5752, lng: 98.6838 }; // Istana Maimun sebagai patokan jarak awal
     let lokasi = null;
     let lokasiPenanda = null;
@@ -375,7 +376,9 @@ function modeAlat(el) {
             const cocokKat = saring.kategori.has(t.kategori);
             const cocokJam = !saring.buka || bukaPada(t.buka, kini);
             const cocokTiket = !saring.tiket || Boolean(t.tiket);
-            const cocokTeks = !kueri || `${t.nama} ${t.kecamatan ?? ''} ${t.kategori}`.toLowerCase().includes(kueri);
+            const cocokTeks = !kueri || (saring.hasilSparql !== null
+                ? saring.hasilSparql.has(t.slug)
+                : `${t.nama} ${t.kecamatan ?? ''} ${t.kategori}`.toLowerCase().includes(kueri));
             return cocokKat && cocokJam && cocokTiket && cocokTeks;
         });
 
@@ -459,9 +462,47 @@ function modeAlat(el) {
         gambar();
     });
 
+    let timerCari = null;
+    let controllerCari = null;
     inputCari?.addEventListener('input', () => {
         saring.teks = inputCari.value.trim();
+        saring.hasilSparql = null;
+        if (timerCari !== null) clearTimeout(timerCari);
+        controllerCari?.abort();
+        if (saring.teks.length < 2) {
+            if (statusCari) statusCari.textContent = '';
+            gambar(true);
+            return;
+        }
+
+        if (statusCari) statusCari.textContent = 'Mencari tempat yang cocok...';
         gambar(true);
+        timerCari = setTimeout(async () => {
+            controllerCari = new AbortController();
+            try {
+                const url = new URL(inputCari.dataset.url, window.location.origin);
+                url.searchParams.set('q', saring.teks);
+                url.searchParams.set('jenis', 'tempat');
+                const response = await fetch(url, {
+                    signal: controllerCari.signal,
+                    headers: { Accept: 'application/json' },
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                saring.hasilSparql = new Set((data.saran ?? []).map((saran) => saran.slug));
+                if (statusCari) {
+                    statusCari.textContent = saring.hasilSparql.size
+                        ? `${saring.hasilSparql.size} tempat cocok ditemukan.`
+                        : 'Belum ada tempat yang cocok.';
+                }
+                gambar(true);
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+                saring.hasilSparql = new Set();
+                if (statusCari) statusCari.textContent = 'Pencarian tempat tidak tersedia. Coba lagi.';
+                gambar(true);
+            }
+        }, 250);
     });
     pilihUrut?.addEventListener('change', () => {
         saring.urut = pilihUrut.value;
@@ -488,8 +529,12 @@ function modeAlat(el) {
         saring.kategori = new Set(Object.keys(WARNA));
         saring.buka = saring.tiket = false;
         saring.teks = '';
+        saring.hasilSparql = null;
         saring.urut = 'bawaan';
         if (inputCari) inputCari.value = '';
+        if (statusCari) statusCari.textContent = '';
+        if (timerCari !== null) clearTimeout(timerCari);
+        controllerCari?.abort();
         if (pilihUrut) pilihUrut.value = 'bawaan';
         document.querySelectorAll('[data-saring-kategori]').forEach((b) => b.setAttribute('aria-pressed', 'true'));
         document.querySelectorAll('[data-saring]').forEach((b) => b.setAttribute('aria-pressed', 'false'));

@@ -129,11 +129,12 @@
                         <p class="isian__bantuan">Pilih 1–10 tempat tujuan.</p>
                         <div class="isian" style="margin:12px 0">
                             <label for="cari-tujuan">Cari tempat</label>
-                            <input id="cari-tujuan" type="search" autocomplete="off" placeholder="Ketik nama tempat" data-cari-tujuan>
+                            <input id="cari-tujuan" type="search" autocomplete="off" placeholder="Ketik nama tempat" data-cari-tujuan data-url="{{ route('cari.saran') }}">
                         </div>
+                        <p class="isian__bantuan" data-tujuan-status role="status" aria-live="polite"></p>
                         <div class="rencana__tujuan-list" data-daftar-tujuan>
                             @foreach ($tempat as $t)
-                                <label class="rencana__tujuan-item" data-tujuan-item="{{ mb_strtolower($t['nama']) }}">
+                                <label class="rencana__tujuan-item" data-tujuan-item="{{ mb_strtolower($t['nama']) }}" data-tujuan-slug="{{ $t['slug'] }}">
                                     <input type="checkbox" name="tujuan[]" value="{{ $t['slug'] }}" @checked(in_array($t['slug'], $tujuan, true))>
                                     <span>{{ $t['nama'] }}<small>{{ Katalog::KATEGORI[$t['kategori']] ?? 'Tempat wisata' }}</small></span>
                                 </label>

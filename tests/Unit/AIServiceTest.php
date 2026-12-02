@@ -40,7 +40,9 @@ class AIServiceTest extends TestCase
             return $request->url() === 'https://openrouter.test/api/v1/chat/completions'
                 && $request->hasHeader('Authorization', 'Bearer test-openrouter-key')
                 && ($payload['model'] ?? null) === 'test/model'
+                && ($payload['max_tokens'] ?? null) === 500
                 && count($messages) === 4
+                && str_contains($messages[0]['content'] ?? '', 'maksimal lima tempat')
                 && str_contains($messages[0]['content'] ?? '', 'Jawab pertanyaan umum secara langsung')
                 && str_contains($messages[0]['content'] ?? '', 'Jika tidak yakin atau informasi tidak tersedia, katakan dengan jelas')
                 && str_contains($messages[0]['content'] ?? '', 'koheren dengan percakapan')

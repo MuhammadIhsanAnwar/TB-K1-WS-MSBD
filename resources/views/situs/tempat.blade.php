@@ -77,7 +77,7 @@
                 @endif
                 <div class="mv-tempat-kepala__aksi">
                     @unless ($akunPengelola)
-                        <a class="mv-btn mv-btn--garis" href="{{ route('rencana', ['minat' => ['sejarah', 'religi', 'kuliner'], 'durasi' => 4, 'moda' => ['jalan', 'motor'], 'mulai' => $t['slug']]) }}">Rute dari sini</a>
+                        <a class="mv-btn mv-btn--garis" href="{{ route('rencana', ['mode' => 'manual', 'mulai' => 'lokasi']) }}">Rute dari sini</a>
                     @endunless
                     <form method="POST" action="{{ route('tempat.sukai', $t['slug']) }}">
                         @csrf

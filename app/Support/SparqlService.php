@@ -147,12 +147,34 @@ class SparqlService
         $filter = '';
 
         if ($kataKunci !== null && trim($kataKunci) !== '') {
-            $literal = self::literal(mb_strtolower(trim($kataKunci)));
             $frasa = mb_strtolower(trim($kataKunci));
             $frasa = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $frasa);
             $frasa = trim(preg_replace('/\s+/u', ' ', $frasa));
-            $regex = self::literal('.*'.str_replace(' ', '.*', $frasa).'.*');
-            $filter .= "\nFILTER (CONTAINS(LCASE(STR(?nama)), {$literal}) || REGEX(LCASE(STR(?nama)), {$regex}))";
+            if ($frasa === '') {
+                $filter .= "\nFILTER (false)";
+            } else {
+                $literalFrasa = self::literal(mb_strtolower(trim($kataKunci)));
+                $istilah = array_values(array_unique(array_filter(array_merge(
+                    [$frasa],
+                    array_map(
+                        fn (string $kata) => mb_substr($kata, 0, min(3, mb_strlen($kata))),
+                        preg_split('/\s+/u', $frasa, -1, PREG_SPLIT_NO_EMPTY),
+                    ),
+                ))));
+                $cocok = [
+                    "CONTAINS(LCASE(STR(?nama)), {$literalFrasa})",
+                    "CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literalFrasa})",
+                ];
+                foreach ($istilah as $kata) {
+                    $literal = self::literal($kata);
+                    $cocok[] = "CONTAINS(LCASE(STR(?nama)), {$literal})";
+                    $cocok[] = "CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literal})";
+                    $cocok[] = "CONTAINS(LCASE(STR(COALESCE(?deskripsi, \"\"))), {$literal})";
+                    $cocok[] = "CONTAINS(LCASE(STR(COALESCE(?kecamatan, \"\"))), {$literal})";
+                    $cocok[] = "CONTAINS(LCASE(STR(?kelas)), {$literal})";
+                }
+                $filter .= "\nFILTER (".implode(' || ', $cocok).')';
+            }
         }
         if ($kecamatan !== null && trim($kecamatan) !== '') {
             $literal = self::literal(mb_strtolower(trim($kecamatan)));
@@ -174,6 +196,7 @@ class SparqlService
                 ?tempat a ?kelas ; schema:name ?nama .
                 OPTIONAL { ?tempat schema:description ?deskripsi }
                 OPTIONAL { ?tempat mv:beradaDi ?wilayah . ?wilayah schema:name ?kecamatan }
+                OPTIONAL { ?tempat mv:alias ?alias }
                 OPTIONAL { ?tempat schema:image ?foto }
                 OPTIONAL { ?tempat geo:lat ?lat }
                 OPTIONAL { ?tempat geo:long ?long }

@@ -36,6 +36,22 @@ class SparqlServiceSearchTest extends TestCase
         $this->assertStringContainsString('taman\\") } union { ?s', $query);
     }
 
+    public function test_search_matches_aliases_and_prefixes_for_typo_candidates(): void
+    {
+        config(['services.sparql.endpoint' => 'https://sparql.test/repositories/medanvisit']);
+        Http::fake(['sparql.test/*' => Http::response([
+            'head' => ['vars' => ['tempat', 'kelas', 'nama', 'deskripsi', 'kecamatan', 'foto', 'lat', 'long']],
+            'results' => ['bindings' => []],
+        ])]);
+
+        SparqlService::cariTempat('lapangan merdeak');
+        $query = Http::recorded()->first()[0]->data()['query'] ?? '';
+
+        $this->assertStringContainsString('mv:alias', $query);
+        $this->assertStringContainsString('"lap"', $query);
+        $this->assertStringContainsString('"mer"', $query);
+    }
+
     public function test_updates_are_rejected_by_the_read_query_executor(): void
     {
         $hasil = SparqlService::jalankan('DELETE WHERE { ?s ?p ?o }');

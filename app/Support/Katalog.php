@@ -83,6 +83,7 @@ class Katalog
 
     private static ?array $entities = null;
     private static ?array $relations = null;
+
     public static function forgetCache(): void
     {
         self::$entities = self::$relations = null;
@@ -800,6 +801,68 @@ class Katalog
         return array_map(fn ($slug) => self::get($slug), array_keys($hasil));
     }
 
+    public static function cariTempatSparql(string $q, int $batas = 6, ?string $kategori = null): array
+    {
+        $q = trim($q);
+        if ($q === '') {
+            return [];
+        }
+
+        $kategori ??= self::kategoriKueri($q);
+        $kataKunci = $kategori === null ? $q : null;
+        $hasilSparql = SparqlService::cariTempat(
+            kataKunci: $kataKunci,
+            kategori: $kategori,
+            batas: 100,
+        );
+        if (! ($hasilSparql['ok'] ?? false)) {
+            throw new RuntimeException($hasilSparql['pesan'] ?? 'Pencarian tempat SPARQL tidak tersedia.');
+        }
+
+        $slugCocok = [];
+        foreach ($hasilSparql['baris'] ?? [] as $baris) {
+            $data = array_combine($hasilSparql['kolom'] ?? [], $baris);
+            if (! is_array($data)) {
+                continue;
+            }
+            $slug = preg_replace('/^res:/', '', (string) ($data['tempat'] ?? ''));
+            if (preg_match('/^[a-z0-9-]+$/', $slug)) {
+                $slugCocok[$slug] = true;
+            }
+        }
+
+        $tempatLokal = $kataKunci === null
+            ? array_values(self::tempat())
+            : self::cari($q);
+        $hasil = array_filter(
+            $tempatLokal,
+            fn (array $tempat) => $tempat['jenis'] === 'tempat'
+                && isset($slugCocok[$tempat['slug']])
+                && ($kategori === null || $tempat['kategori'] === $kategori || ($kategori === 'sejarah' && $tempat['kategori'] === 'museum')),
+        );
+
+        return array_slice(array_values($hasil), 0, max(1, min($batas, 50)));
+    }
+
+    private static function kategoriKueri(string $q): ?string
+    {
+        $teks = mb_strtolower(trim((string) preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $q)));
+        $teks = trim(preg_replace('/\s+/u', ' ', $teks));
+        $teks = trim((string) preg_replace('/\b(tempat|wisata|cari|di|kota|medan)\b/u', ' ', $teks));
+        $teks = trim(preg_replace('/\s+/u', ' ', $teks));
+
+        return match ($teks) {
+            'sejarah', 'cagar budaya', 'tempat bersejarah' => 'sejarah',
+            'museum' => 'museum',
+            'religi', 'ibadah', 'rumah ibadah' => 'religi',
+            'kuliner', 'tempat makan' => 'kuliner',
+            'taman', 'ruang publik', 'taman ruang publik' => 'ruang-publik',
+            'belanja', 'mall', 'mal' => 'belanja',
+            'rekreasi air', 'kolam renang', 'waterpark' => 'rekreasi-air',
+            default => null,
+        };
+    }
+
     private static function singkatanNama(string $nama): array
     {
         $bagian = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($nama), -1, PREG_SPLIT_NO_EMPTY);
@@ -843,9 +906,9 @@ class Katalog
             foreach (is_file($path) ? json_decode(file_get_contents($path), true) : [] as $item) {
                 $kredit[basename($item['file'])] = $item;
             }
+
         }
 
         return $berkas === null ? $kredit : ($kredit[$berkas]['credit'] ?? null);
     }
-
 }

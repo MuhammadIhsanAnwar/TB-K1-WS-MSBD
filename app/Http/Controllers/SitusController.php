@@ -82,6 +82,11 @@ class SitusController extends Controller
         $q = (string) $request->query('q', '');
         $jenis = $request->query('jenis');
         $hasil = Katalog::cari($q);
+        if (trim($q) !== '') {
+            $tempatSparql = Katalog::cariTempatSparql($q, 100);
+            $nonTempat = array_values(array_filter($hasil, fn ($entitas) => $entitas['jenis'] !== 'tempat'));
+            $hasil = array_merge($tempatSparql, $nonTempat);
+        }
         if ($request->query('catat', '1') === '1' && $q !== '') {
             Penyimpanan::catatCari($q, count($hasil));
         }
@@ -126,8 +131,22 @@ class SitusController extends Controller
             'kuliner' => fn ($e) => $e['jenis'] === 'kuliner' || ($e['kategori'] ?? null) === 'kuliner',
             default => fn () => true,
         };
-        $items = array_slice(array_values(array_filter(Katalog::cari($q), $cocok)), 0, 6);
+        if ($jenis === 'tempat') {
+            $items = Katalog::cariTempatSparql($q, 6);
+        } else {
+            $hasilKatalog = Katalog::cari($q);
+            if ($jenis === null) {
+                $items = array_merge(
+                    Katalog::cariTempatSparql($q, 6),
+                    array_values(array_filter($hasilKatalog, fn ($entitas) => $entitas['jenis'] !== 'tempat')),
+                );
+            } else {
+                $items = array_values(array_filter($hasilKatalog, $cocok));
+            }
+        }
+        $items = array_slice($items, 0, 6);
         $saran = array_map(fn ($e) => [
+            'slug' => $e['slug'],
             'nama' => $e['nama'],
             'jenis' => $e['jenis'],
             'label_jenis' => $e['jenis'] === 'tempat' ? Katalog::KATEGORI[$e['kategori']] : Katalog::KELAS[$e['jenis']],

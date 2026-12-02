@@ -240,12 +240,17 @@ class TanyaMasNonovService
     {
         $teks = mb_strtolower($pertanyaan);
         $rekomendasi = (bool) preg_match('/\b(rekomendasi|rekomendasikan|sarankan|saran|populer|terpopuler|paling ramai)\b/u', $teks);
-        $mintaUlasan = $rekomendasi || (bool) preg_match('/\b(ulasan|diulas|review|rating|bintang)\b/u', $teks);
-        $mintaSuka = $rekomendasi || (bool) preg_match('/\b(dilike|di-like|disukai|suka|like|favorit|populer|terpopuler|paling ramai)\b/u', $teks);
+        $mintaUlasan = (bool) preg_match('/\b(ulasan|diulas|review|rating|bintang)\b/u', $teks);
+        $mintaSuka = (bool) preg_match('/\b(dilike|di-like|disukai|suka|like|favorit|populer|terpopuler|paling ramai)\b/u', $teks);
         [$kategori] = $this->filterPertanyaan($pertanyaan);
         $kategori = $kategori === null ? null : (array) $kategori;
-        $sesuaiKategori = fn (array $tempat): bool => $kategori === null
-            || in_array($tempat['kategori'] ?? null, $kategori, true);
+        if ($kategori === null && preg_match('/\b(wisata|tempat)\b/u', $teks)) {
+            $kategori = ['sejarah', 'museum', 'ruang-publik', 'rekreasi-air'];
+        }
+        $mintaGratis = (bool) preg_match('/\b(gratis|cuma-cuma|tanpa tiket|tanpa biaya)\b/u', $teks);
+        $sesuaiKategori = fn (array $tempat): bool => ($kategori === null
+            || in_array($tempat['kategori'] ?? null, $kategori, true))
+            && (! $mintaGratis || ($tempat['akses_gratis'] ?? null) === true);
         $konteks = [];
         $bagianFallback = [];
         $kartu = [];
@@ -314,6 +319,9 @@ class TanyaMasNonovService
                         : null,
                 ];
                 $kartu[] = \App\Support\Asisten::kartu($tempat);
+                if (count($ulasan) === 5) {
+                    break;
+                }
             }
             $konteks['peringkat_ulasan_postgresql'] = $ulasan;
             $bagianFallback[] = $ulasan === []
@@ -358,15 +366,17 @@ class TanyaMasNonovService
                 'kategori' => $tempat['kategori'],
                 'kecamatan' => $tempat['kecamatan'],
                 'deskripsi' => $tempat['ringkas'],
-            ], array_slice($kandidat, 0, 8));
-            $konteks['dasar_rekomendasi'] = 'tempat dan kategori dari RDF MedanVisit; jumlah ulasan publik dari PostgreSQL dan jumlah suka dari DB 2; metrik ditampilkan terpisah tanpa skor gabungan';
+                'akses_gratis' => $tempat['akses_gratis'] ?? null,
+            ], array_slice($kandidat, 0, 5));
+            $konteks['dasar_rekomendasi'] = 'tempat dan kategori dari RDF MedanVisit'.($mintaGratis ? '; hanya tempat dengan akses gratis yang tercatat' : '');
             if ($kartu === []) {
                 $kartu = array_map(fn (array $tempat) => \App\Support\Asisten::kartu($tempat), array_slice($kandidat, 0, 5));
             }
             if ($bagianFallback === []) {
                 $bagianFallback[] = $kandidat === []
                     ? 'Belum ada tempat yang sesuai dengan kategori tersebut di RDF MedanVisit.'
-                    : 'Berikut pilihan dari kategori yang tercatat di RDF MedanVisit; data pembanding ulasan dan suka belum tersedia.';
+                    : ($mintaGratis ? 'Berikut pilihan gratis yang sesuai: ' : 'Berikut pilihan yang sesuai: ')
+                        .implode(', ', array_map(fn (array $tempat) => $tempat['nama'], array_slice($kandidat, 0, 5))).'.';
             }
         }
         $fallback = implode(' ', $bagianFallback);

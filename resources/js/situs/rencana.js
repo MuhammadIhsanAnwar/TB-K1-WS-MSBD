@@ -10,6 +10,7 @@ if (form) {
     const tombol = form.querySelector('button[type="submit"]');
     const daftarTujuan = form.querySelector('[data-daftar-tujuan]');
     const cariTujuan = form.querySelector('[data-cari-tujuan]');
+    const statusTujuan = form.querySelector('[data-tujuan-status]');
     const kosongkanTujuan = form.querySelector('[data-kosongkan-tujuan]');
 
     const tulis = (teks) => {
@@ -29,11 +30,55 @@ if (form) {
     pilih.addEventListener('change', aturKabar);
 
     if (cariTujuan && daftarTujuan) {
-        cariTujuan.addEventListener('input', () => {
-            const kata = cariTujuan.value.trim().toLocaleLowerCase('id');
+        let timer = null;
+        let controller = null;
+
+        const tampilkanTujuan = (slugs = null) => {
             daftarTujuan.querySelectorAll('[data-tujuan-item]').forEach((item) => {
-                item.hidden = !item.dataset.tujuanItem.includes(kata);
+                item.hidden = slugs === null
+                    ? !item.dataset.tujuanItem.includes(cariTujuan.value.trim().toLocaleLowerCase('id'))
+                    : !slugs.has(item.dataset.tujuanSlug);
             });
+        };
+
+        cariTujuan.addEventListener('input', () => {
+            const kata = cariTujuan.value.trim();
+            if (timer !== null) clearTimeout(timer);
+            controller?.abort();
+
+            if (kata.length < 2) {
+                if (statusTujuan) statusTujuan.textContent = '';
+                tampilkanTujuan();
+                return;
+            }
+
+            if (statusTujuan) statusTujuan.textContent = 'Mencari tempat yang cocok...';
+            tampilkanTujuan(new Set());
+            timer = setTimeout(async () => {
+                controller = new AbortController();
+                try {
+                    const url = new URL(cariTujuan.dataset.url, window.location.origin);
+                    url.searchParams.set('q', kata);
+                    url.searchParams.set('jenis', 'tempat');
+                    const response = await fetch(url, {
+                        signal: controller.signal,
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    const slugs = new Set((data.saran ?? []).map((saran) => saran.slug));
+                    tampilkanTujuan(slugs);
+                    if (statusTujuan) {
+                        statusTujuan.textContent = slugs.size
+                            ? `${slugs.size} tempat cocok ditemukan.`
+                            : 'Belum ada tempat yang cocok.';
+                    }
+                } catch (error) {
+                    if (error.name === 'AbortError') return;
+                    tampilkanTujuan(new Set());
+                    if (statusTujuan) statusTujuan.textContent = 'Pencarian tempat tidak tersedia. Coba lagi.';
+                }
+            }, 250);
         });
 
         kosongkanTujuan.addEventListener('click', () => {
@@ -41,6 +86,9 @@ if (form) {
                 checkbox.checked = false;
             });
             cariTujuan.value = '';
+            if (statusTujuan) statusTujuan.textContent = '';
+            if (timer !== null) clearTimeout(timer);
+            controller?.abort();
             daftarTujuan.querySelectorAll('[data-tujuan-item]').forEach((item) => {
                 item.hidden = false;
             });

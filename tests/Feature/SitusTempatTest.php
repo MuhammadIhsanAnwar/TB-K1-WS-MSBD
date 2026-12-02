@@ -93,6 +93,7 @@ class SitusTempatTest extends TestCase
             ->assertDontSee('Kepadatan pengunjung saat ini')
             ->assertSee('class="mv-tempat-kepala__aksi"', false)
             ->assertSee('Rute dari sini')
+            ->assertSee('mode=manual&amp;mulai=lokasi', false)
             ->assertSee('<span><b>12</b> like</span>', false)
             ->assertSee('<span><b>4,5</b> rating</span>', false)
             ->assertSee('Suka tempat ini')

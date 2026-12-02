@@ -37,10 +37,26 @@ class KatalogSearchTest extends TestCase
             $this->binding($tempat, 'https://medanvisit.neoverse.my.id/ontologi#alias', 'Lap Mer'),
         ];
 
-        Http::fake(['sparql.test/*' => Http::response([
-            'head' => ['vars' => ['s', 'p', 'o']],
-            'results' => ['bindings' => $bindings],
-        ])]);
+        Http::fake(function (Request $request) use ($bindings, $tempat) {
+            $query = $request->data()['query'] ?? '';
+            if (str_contains($query, 'SELECT DISTINCT ?tempat ?kelas')) {
+                return Http::response([
+                    'head' => ['vars' => ['tempat', 'kelas', 'nama', 'deskripsi', 'kecamatan', 'foto', 'lat', 'long']],
+                    'results' => ['bindings' => [[
+                        'tempat' => ['type' => 'uri', 'value' => $tempat],
+                        'kelas' => ['type' => 'uri', 'value' => 'https://medanvisit.neoverse.my.id/ontologi#RuangPublik'],
+                        'nama' => ['type' => 'literal', 'value' => 'Lapangan Merdeka'],
+                        'deskripsi' => ['type' => 'literal', 'value' => 'Ruang publik di pusat kota.'],
+                        'kecamatan' => ['type' => 'literal', 'value' => 'Medan Barat'],
+                    ]]],
+                ]);
+            }
+
+            return Http::response([
+                'head' => ['vars' => ['s', 'p', 'o']],
+                'results' => ['bindings' => $bindings],
+            ]);
+        });
 
         $hasilSingkatan = Katalog::cari('lapmer');
         $hasilTypo = Katalog::cari('lapangan merdeak');
@@ -57,6 +73,9 @@ class KatalogSearchTest extends TestCase
             ->assertOk()
             ->assertSee('Lapangan Merdeka')
             ->assertSee('data-cari-cepat', false);
+        $this->get('/cari/saran.json?q=lapangan%20merdeak&jenis=tempat')
+            ->assertOk()
+            ->assertJsonPath('saran.0.slug', 'lapangan-merdeka');
         Http::assertSent(fn (Request $request) => str_contains($request->data()['query'] ?? '', 'mv:alias'));
     }
 
