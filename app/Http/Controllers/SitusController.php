@@ -406,7 +406,7 @@ class SitusController extends Controller
             abort_unless($rencanaEdit !== null, 404);
         }
 
-        if ($request->hasAny(['minat', 'durasi', 'moda', 'mulai', 'tujuan', 'tujuan_dikirim'])) {
+        if ($request->hasAny(['minat', 'durasi', 'moda', 'tujuan', 'tujuan_dikirim'])) {
             $mode = in_array($request->input('mode'), ['otomatis', 'manual'], true)
                 ? $request->input('mode')
                 : ($request->filled('tujuan') ? 'manual' : 'otomatis');
@@ -432,6 +432,8 @@ class SitusController extends Controller
                 $aturan += [
                     'tujuan' => ['required', 'array', 'min:1', 'max:10'],
                     'tujuan.*' => ['required', 'string', 'distinct', Rule::in(array_keys(Katalog::tempat()))],
+                    'moda' => ['required', 'array', 'min:1'],
+                    'moda.*' => ['in:jalan,motor,mobil'],
                 ];
             }
 
@@ -448,7 +450,6 @@ class SitusController extends Controller
                 $pref = array_replace($pref, [
                     'minat' => array_keys(Katalog::KATEGORI),
                     'durasi' => 8,
-                    'moda' => ['jalan', 'motor', 'mobil'],
                 ]);
             }
             if ($request->has('tujuan_dikirim') && ! array_key_exists('tujuan', $pref)) {

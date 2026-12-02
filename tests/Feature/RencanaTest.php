@@ -104,6 +104,17 @@ class RencanaTest extends TestCase
             ->assertDontSee('name="tujuan[]"', false);
     }
 
+    public function test_manual_mode_link_with_location_start_opens_the_form_without_validation(): void
+    {
+        $this->get('/rencana?mode=manual&mulai=lokasi')
+            ->assertOk()
+            ->assertSee('Susun Sendiri')
+            ->assertSee('name="tujuan[]"', false)
+            ->assertSee('name="mulai"', false)
+            ->assertSee('Lokasi saya sekarang')
+            ->assertDontSee('Pilih setidaknya satu tempat tujuan');
+    }
+
     public function test_automatic_mode_shows_preferences_but_not_manual_destinations(): void
     {
         $query = http_build_query([
@@ -123,22 +134,27 @@ class RencanaTest extends TestCase
             ->assertDontSee('name="tujuan[]"', false);
     }
 
-    public function test_manual_mode_needs_only_a_start_and_selected_destinations(): void
+    public function test_manual_mode_accepts_selected_destinations_and_transport_without_automatic_preferences(): void
     {
         $query = http_build_query([
             'mode' => 'manual',
             'mulai' => 'awal',
             'tujuan' => ['tujuan-satu', 'tujuan-dua'],
+            'moda' => ['motor'],
         ]);
 
-        $this->get('/rencana?'.$query)
+        $response = $this->get('/rencana?'.$query)
             ->assertOk()
             ->assertSee('name="tujuan[]"', false)
             ->assertSee('name="mulai"', false)
             ->assertDontSee('name="minat[]"', false)
             ->assertDontSee('name="durasi"', false)
-            ->assertDontSee('name="moda[]"', false)
+            ->assertSee('name="moda[]" value="motor" checked', false)
             ->assertSee('2 tujuan dipilih');
+
+        preg_match('/data-rute="([^"]+)"/', $response->getContent(), $matches);
+        $rute = json_decode(html_entity_decode($matches[1] ?? '', ENT_QUOTES | ENT_HTML5), true);
+        $this->assertSame('Motor', $rute[1]['moda'] ?? null);
     }
 
     public function test_manual_route_includes_all_selected_places_even_when_it_takes_longer_than_eight_hours(): void
@@ -156,10 +172,12 @@ class RencanaTest extends TestCase
             'mode' => 'manual',
             'mulai' => 'awal',
             'tujuan' => $tujuan,
+            'moda' => ['motor'],
         ]))
             ->assertOk()
             ->assertSee('10 tujuan dipilih')
             ->assertSee('10 tempat')
+            ->assertSee('Motor')
             ->assertSee('Perkiraan durasi rute')
             ->assertDontSee('harus muat dalam durasi');
     }

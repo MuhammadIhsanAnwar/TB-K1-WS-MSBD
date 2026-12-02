@@ -145,6 +145,7 @@ class SparqlService
         $kelas = self::kelasUntukKategori($kategori);
         $nilaiKelas = implode(' ', $kelas);
         $filter = '';
+        $urutan = 'ORDER BY LCASE(STR(?nama))';
 
         if ($kataKunci !== null && trim($kataKunci) !== '') {
             $frasa = mb_strtolower(trim($kataKunci));
@@ -153,17 +154,24 @@ class SparqlService
             if ($frasa === '') {
                 $filter .= "\nFILTER (false)";
             } else {
+                $kata = preg_split('/\s+/u', $frasa, -1, PREG_SPLIT_NO_EMPTY);
+                $kataPenting = array_values(array_filter($kata, fn (string $item) => mb_strlen($item) >= 3));
+                if ($kataPenting === []) {
+                    $kataPenting = $kata;
+                }
+                $frasaPenting = implode(' ', $kataPenting);
                 $literalFrasa = self::literal(mb_strtolower(trim($kataKunci)));
-                $istilah = array_values(array_unique(array_filter(array_merge(
-                    [$frasa],
-                    array_map(
-                        fn (string $kata) => mb_substr($kata, 0, min(3, mb_strlen($kata))),
-                        preg_split('/\s+/u', $frasa, -1, PREG_SPLIT_NO_EMPTY),
-                    ),
-                ))));
+                $literalFrasaPenting = self::literal($frasaPenting);
+                $istilah = [];
+                foreach ($kataPenting as $kata) {
+                    $istilah[] = mb_substr($kata, 0, min(3, mb_strlen($kata)));
+                }
+                $istilah = array_values(array_unique($istilah));
                 $cocok = [
                     "CONTAINS(LCASE(STR(?nama)), {$literalFrasa})",
                     "CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literalFrasa})",
+                    "CONTAINS(LCASE(STR(?nama)), {$literalFrasaPenting})",
+                    "CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literalFrasaPenting})",
                 ];
                 foreach ($istilah as $kata) {
                     $literal = self::literal($kata);
@@ -174,6 +182,18 @@ class SparqlService
                     $cocok[] = "CONTAINS(LCASE(STR(?kelas)), {$literal})";
                 }
                 $filter .= "\nFILTER (".implode(' || ', $cocok).')';
+                $peringkat = [
+                    "DESC(CONTAINS(LCASE(STR(?nama)), {$literalFrasa}))",
+                    "DESC(CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literalFrasa}))",
+                    "DESC(CONTAINS(LCASE(STR(?nama)), {$literalFrasaPenting}))",
+                    "DESC(CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literalFrasaPenting}))",
+                ];
+                foreach ($kataPenting as $kata) {
+                    $literal = self::literal($kata);
+                    $peringkat[] = "DESC(CONTAINS(LCASE(STR(?nama)), {$literal}))";
+                    $peringkat[] = "DESC(CONTAINS(LCASE(STR(COALESCE(?alias, \"\"))), {$literal}))";
+                }
+                $urutan = 'ORDER BY '.implode(' ', $peringkat).' LCASE(STR(?nama))';
             }
         }
         if ($kecamatan !== null && trim($kecamatan) !== '') {
@@ -202,7 +222,7 @@ class SparqlService
                 OPTIONAL { ?tempat geo:long ?long }
                 {$filter}
             }
-            ORDER BY LCASE(STR(?nama))
+            {$urutan}
             LIMIT {$batas}
             OFFSET {$offset}
             SPARQL;

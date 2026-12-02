@@ -79,6 +79,48 @@ class KatalogSearchTest extends TestCase
         Http::assertSent(fn (Request $request) => str_contains($request->data()['query'] ?? '', 'mv:alias'));
     }
 
+    public function test_search_finds_a_place_when_the_query_contains_an_extra_short_word(): void
+    {
+        $tempat = 'https://medanvisit.neoverse.my.id/id/masjid-dakwah-usu';
+        $kelas = 'https://medanvisit.neoverse.my.id/ontologi#RumahIbadah';
+        $bindings = [
+            $this->binding($tempat, 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', $kelas, 'uri'),
+            $this->binding($tempat, 'https://schema.org/name', 'Masjid Dakwah USU'),
+            $this->binding($tempat, 'https://medanvisit.neoverse.my.id/ontologi#alias', 'Masjid Dakwah'),
+        ];
+
+        Http::fake(function (Request $request) use ($tempat, $kelas, $bindings) {
+            $query = $request->data()['query'] ?? '';
+            if (str_contains($query, 'SELECT DISTINCT ?tempat ?kelas')) {
+                return Http::response([
+                    'head' => ['vars' => ['tempat', 'kelas', 'nama', 'deskripsi', 'kecamatan', 'foto', 'lat', 'long']],
+                    'results' => ['bindings' => [[
+                        'tempat' => ['type' => 'uri', 'value' => $tempat],
+                        'kelas' => ['type' => 'uri', 'value' => $kelas],
+                        'nama' => ['type' => 'literal', 'value' => 'Masjid Dakwah USU'],
+                    ]]],
+                ]);
+            }
+
+            return Http::response([
+                'head' => ['vars' => ['s', 'p', 'o']],
+                'results' => ['bindings' => $bindings],
+            ]);
+        });
+
+        $hasil = Katalog::cariTempatSparql('masjid ad dakwah');
+
+        $this->assertSame('masjid-dakwah-usu', $hasil[0]['slug'] ?? null);
+        $query = Http::recorded()
+            ->map(fn (array $record) => $record[0]->data()['query'] ?? '')
+            ->first(fn (string $query) => str_contains($query, 'SELECT DISTINCT ?tempat ?kelas'));
+        $this->assertStringContainsString('"masjid dakwah"', $query);
+        $this->assertStringContainsString(
+            'DESC(CONTAINS(LCASE(STR(?nama)), "masjid dakwah")) DESC(CONTAINS',
+            $query,
+        );
+    }
+
     private function binding(string $subject, string $predicate, string $value, string $type = 'literal'): array
     {
         return [

@@ -13,7 +13,7 @@
     $moda = $pref['moda'] ?? ['jalan', 'motor', 'mobil'];
     $tujuan = $pref['tujuan'] ?? [];
     // bawaan: mulai dari posisi pengguna sekarang (dibaca browser saat rute disusun)
-    $mulai = $pref['mulai'] ?? 'lokasi';
+    $mulai = $pref['mulai'] ?? request()->query('mulai', 'lokasi');
 
     $fotoRute = collect(Katalog::entitas())->first(fn ($entity) => $entity['jenis'] === 'transportasi' && ! empty($entity['foto']))
         ?? collect($tempat)->first(fn ($entity) => ! empty($entity['foto']))
@@ -86,7 +86,7 @@
                 @if ($mode === 'otomatis')
                     Rekomendasi tempat disusun dari minat, waktu, transportasi, dan titik awalmu.
                 @else
-                    Pilih titik awal dan tempat tujuan yang ingin dikunjungi. Urutan tujuan akan disusun otomatis.
+                    Pilih transportasi, titik awal, dan tempat tujuan yang ingin dikunjungi. Urutan tujuan akan disusun otomatis.
                 @endif
             </p>
 
@@ -141,6 +141,16 @@
                             @endforeach
                         </div>
                         <button class="tombol tombol--garis" type="button" style="margin-top:10px" data-kosongkan-tujuan>Hapus pilihan tujuan</button>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend>Transportasi</legend>
+                        <p class="isian__bantuan">Pilih satu atau beberapa moda transportasi. Jika memilih beberapa, moda disesuaikan dengan jarak.</p>
+                        <div class="pilih-banyak">
+                            <label><input type="checkbox" name="moda[]" value="jalan" @checked(in_array('jalan', $moda, true))>Jalan kaki</label>
+                            <label><input type="checkbox" name="moda[]" value="motor" @checked(in_array('motor', $moda, true))>Motor</label>
+                            <label><input type="checkbox" name="moda[]" value="mobil" @checked(in_array('mobil', $moda, true))>Mobil</label>
+                        </div>
                     </fieldset>
                 @endif
 
@@ -282,7 +292,7 @@
             <h2 id="judul-hasil" style="font-size:2.25rem">Rutemu muncul di sini</h2>
             <p style="margin-top:12px">
                 @if ($mode === 'manual')
-                    Pilih titik awal dan satu atau beberapa tempat tujuan untuk mulai menyusun rute.
+                    Pilih transportasi, titik awal, dan satu atau beberapa tempat tujuan untuk mulai menyusun rute.
                 @elseif ($mode === 'otomatis')
                     Pilih minat, lama waktu, transportasi, dan titik awal untuk menyusun rekomendasi perjalanan.
                 @else
