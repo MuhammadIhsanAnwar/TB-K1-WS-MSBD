@@ -1002,7 +1002,7 @@ class AkunController extends Controller
         $data = $request->validate([
             'judul' => ['required', 'string', 'max:80'],
             'minat' => ['required', 'array'], 'minat.*' => ['in:'.implode(',', array_keys(Katalog::KATEGORI))],
-            'durasi' => ['required', 'integer', 'in:2,4,6,8'],
+            'durasi' => ['required', 'integer', 'between:1,24'],
             'moda' => ['required', 'array', 'min:1'], 'moda.*' => ['in:jalan,motor,mobil'],
             'mulai' => ['required', 'string', Rule::in(array_keys(Katalog::tempat()))],
             'tujuan' => ['sometimes', 'array', 'max:10'],

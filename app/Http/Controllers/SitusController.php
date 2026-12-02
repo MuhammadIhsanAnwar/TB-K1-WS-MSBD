@@ -411,6 +411,9 @@ class SitusController extends Controller
                 ? $request->input('mode')
                 : ($request->filled('tujuan') ? 'manual' : 'otomatis');
             $request->merge(['mode' => $mode]);
+            if ($mode === 'otomatis' && $request->input('durasi') === 'kustom') {
+                $request->merge(['durasi' => $request->input('durasi_kustom')]);
+            }
 
             $aturan = [
                 'mode' => ['required', Rule::in(['otomatis', 'manual'])],
@@ -424,7 +427,7 @@ class SitusController extends Controller
                 $aturan += [
                     'minat' => ['required', 'array', 'min:1'],
                     'minat.*' => ['in:'.implode(',', array_keys(Katalog::KATEGORI))],
-                    'durasi' => ['required', 'integer', 'in:2,4,6,8'],
+                    'durasi' => ['required', 'integer', 'between:1,24'],
                     'moda' => ['required', 'array', 'min:1'],
                     'moda.*' => ['in:jalan,motor,mobil'],
                 ];
@@ -440,6 +443,7 @@ class SitusController extends Controller
             $pref = $request->validate($aturan, [
                 'minat.required' => 'Pilih minimal satu minat.',
                 'durasi.required' => 'Pilih lama waktu perjalanan.',
+                'durasi.between' => 'Lama waktu perjalanan harus antara 1 dan 24 jam.',
                 'moda.required' => 'Pilih minimal satu moda transportasi.',
                 'tujuan.required' => 'Pilih setidaknya satu tempat tujuan.',
                 'tujuan.min' => 'Pilih setidaknya satu tempat tujuan.',

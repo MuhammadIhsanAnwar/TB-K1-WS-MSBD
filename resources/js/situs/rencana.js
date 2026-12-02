@@ -12,6 +12,55 @@ if (form) {
     const cariTujuan = form.querySelector('[data-cari-tujuan]');
     const statusTujuan = form.querySelector('[data-tujuan-status]');
     const kosongkanTujuan = form.querySelector('[data-kosongkan-tujuan]');
+    const pratinjauTujuan = form.closest('.rencana')?.querySelector('[data-pratinjau-daftar]');
+    const pesanPratinjauKosong = form.closest('.rencana')?.querySelector('[data-pratinjau-kosong]');
+    const radioDurasiKustom = form.querySelector('[data-durasi-custom-radio]');
+    const inputDurasiKustom = form.querySelector('[data-durasi-custom-input]');
+
+    const perbaruiPratinjauTujuan = () => {
+        if (!daftarTujuan || !pratinjauTujuan) return;
+
+        const terpilih = daftarTujuan.querySelectorAll('input[name="tujuan[]"]:checked');
+        pratinjauTujuan.replaceChildren();
+
+        terpilih.forEach((checkbox, index) => {
+            const item = checkbox.closest('[data-tujuan-item]');
+            if (!item) return;
+
+            const baris = document.createElement('div');
+            baris.className = 'slip__baris';
+            const nama = document.createElement('span');
+            nama.append(`${index + 1}. `);
+            const tautan = document.createElement('a');
+            tautan.href = item.dataset.tujuanUrl;
+            tautan.textContent = item.dataset.tujuanNama;
+            nama.append(tautan);
+
+            const titik = document.createElement('span');
+            titik.className = 'titik-titik';
+            const kategori = document.createElement('span');
+            kategori.className = 'kanan';
+            kategori.textContent = item.dataset.tujuanKategori;
+            baris.append(nama, titik, kategori);
+            pratinjauTujuan.append(baris);
+        });
+
+        pratinjauTujuan.hidden = terpilih.length === 0;
+        if (pesanPratinjauKosong) pesanPratinjauKosong.hidden = terpilih.length > 0;
+    };
+
+    if (daftarTujuan && pratinjauTujuan) {
+        daftarTujuan.addEventListener('change', (event) => {
+            if (event.target.matches('input[name="tujuan[]"]')) perbaruiPratinjauTujuan();
+        });
+        perbaruiPratinjauTujuan();
+    }
+
+    if (radioDurasiKustom && inputDurasiKustom) {
+        radioDurasiKustom.addEventListener('change', () => {
+            inputDurasiKustom.disabled = !radioDurasiKustom.checked;
+        });
+    }
 
     const tulis = (teks) => {
         kabar.hidden = !teks;
@@ -85,6 +134,7 @@ if (form) {
             daftarTujuan.querySelectorAll('input[name="tujuan[]"]').forEach((checkbox) => {
                 checkbox.checked = false;
             });
+            perbaruiPratinjauTujuan();
             cariTujuan.value = '';
             if (statusTujuan) statusTujuan.textContent = '';
             if (timer !== null) clearTimeout(timer);

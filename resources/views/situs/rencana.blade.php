@@ -9,9 +9,11 @@
     $mode ??= $pref['mode'] ?? ($pref === null ? null : (! empty($pref['tujuan']) ? 'manual' : 'otomatis'));
     $kategoriTempat = array_values(array_unique(array_filter(array_column($tempat, 'kategori'))));
     $minat = $pref['minat'] ?? $kategoriTempat;
-    $durasi = (int) ($pref['durasi'] ?? ($mode === 'manual' ? 8 : 4));
+    $durasi = (int) ($pref['durasi'] ?? old('durasi', $mode === 'manual' ? 8 : 4));
+    $durasiKustom = ! in_array($durasi, [2, 4, 6, 8], true);
     $moda = $pref['moda'] ?? ['jalan', 'motor', 'mobil'];
     $tujuan = $pref['tujuan'] ?? request()->query('tujuan', []);
+    $tempatTerpilih = collect($tujuan)->map(fn ($slug) => Katalog::get($slug))->filter();
     // bawaan: mulai dari posisi pengguna sekarang (dibaca browser saat rute disusun)
     $mulai = $pref['mulai'] ?? request()->query('mulai', 'lokasi');
 
@@ -115,6 +117,13 @@
                             @foreach ([2 => '2 jam', 4 => '4 jam', 6 => '6 jam', 8 => 'Seharian'] as $d => $label)
                                 <label><input type="radio" name="durasi" value="{{ $d }}" @checked($durasi === $d)>{{ $label }}</label>
                             @endforeach
+                            <label><input type="radio" name="durasi" value="kustom" data-durasi-custom-radio @checked($durasiKustom)>Atur sendiri</label>
+                        </div>
+                        <div class="isian" style="margin-top:12px">
+                            <label for="durasi-kustom">Lama waktu (jam, 1–24)</label>
+                            <input id="durasi-kustom" type="number" name="durasi_kustom" min="1" max="24" step="1"
+                                value="{{ old('durasi_kustom', $durasiKustom ? $durasi : '') }}"
+                                data-durasi-custom-input @disabled(! $durasiKustom)>
                         </div>
                     </fieldset>
 
@@ -137,7 +146,9 @@
                         <p class="isian__bantuan" data-tujuan-status role="status" aria-live="polite"></p>
                         <div class="rencana__tujuan-list" data-daftar-tujuan>
                             @foreach ($tempat as $t)
-                                <label class="rencana__tujuan-item" data-tujuan-item="{{ mb_strtolower($t['nama']) }}" data-tujuan-slug="{{ $t['slug'] }}">
+                                <label class="rencana__tujuan-item" data-tujuan-item="{{ mb_strtolower($t['nama']) }}" data-tujuan-slug="{{ $t['slug'] }}"
+                                    data-tujuan-nama="{{ $t['nama'] }}" data-tujuan-kategori="{{ Katalog::KATEGORI[$t['kategori']] ?? 'Tempat wisata' }}"
+                                    data-tujuan-url="{{ route('tempat', $t['slug']) }}">
                                     <input type="checkbox" name="tujuan[]" value="{{ $t['slug'] }}" @checked(in_array($t['slug'], $tujuan, true))>
                                     <span>{{ $t['nama'] }}<small>{{ Katalog::KATEGORI[$t['kategori']] ?? 'Tempat wisata' }}</small></span>
                                 </label>
@@ -292,16 +303,31 @@
                 @endforeach
             </div>
         @else
-            <h2 id="judul-hasil" style="font-size:2.25rem">Rutemu muncul di sini</h2>
-            <p style="margin-top:12px">
-                @if ($mode === 'manual')
-                    Pilih transportasi, titik awal, dan satu atau beberapa tempat tujuan untuk mulai menyusun rute.
-                @elseif ($mode === 'otomatis')
+            @if ($mode === 'manual')
+                <h2 id="judul-hasil" style="font-size:2.25rem">Tempat tujuan pilihanmu</h2>
+                <p style="margin-top:12px" data-pratinjau-kosong @if ($tempatTerpilih->isNotEmpty()) hidden @endif>
+                    Tempat yang kamu pilih akan muncul di sini.
+                </p>
+                <div class="slip" aria-label="Tempat tujuan yang dipilih" data-pratinjau-daftar @if ($tempatTerpilih->isEmpty()) hidden @endif>
+                    @foreach ($tempatTerpilih as $index => $t)
+                        <div class="slip__baris">
+                            <span>{{ $index + 1 }}. <a href="{{ route('tempat', $t['slug']) }}">{{ $t['nama'] }}</a></span>
+                            <span class="titik-titik"></span>
+                            <span class="kanan">{{ Katalog::KATEGORI[$t['kategori']] ?? 'Tempat wisata' }}</span>
+                        </div>
+                    @endforeach
+                </div>
+                <p class="kecil redup" style="margin-top:12px">Pilih transportasi dan titik awal, lalu susun rute untuk melihat perkiraan perjalanan.</p>
+            @else
+                <h2 id="judul-hasil" style="font-size:2.25rem">Rutemu muncul di sini</h2>
+                <p style="margin-top:12px">
+                    @if ($mode === 'otomatis')
                     Pilih minat, lama waktu, transportasi, dan titik awal untuk menyusun rekomendasi perjalanan.
-                @else
-                    Pilih salah satu cara penyusunan rute di sebelah kiri untuk memulai.
-                @endif
-            </p>
+                    @else
+                        Pilih salah satu cara penyusunan rute di sebelah kiri untuk memulai.
+                    @endif
+                </p>
+            @endif
             <x-foto :berkas="$fotoRute['foto'] ?? 'kesawan.jpg'" :alt="$fotoRute['nama'] ?? 'Tempat wisata di Medan'" style="margin-top:28px;width:100%;aspect-ratio:16/10;object-fit:cover" />
         @endif
     </section>

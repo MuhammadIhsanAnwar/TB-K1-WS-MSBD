@@ -106,13 +106,17 @@ class RencanaTest extends TestCase
 
     public function test_manual_mode_link_with_location_start_opens_the_form_without_validation(): void
     {
-        $this->get('/rencana?mode=manual&mulai=lokasi')
+        $response = $this->get('/rencana?mode=manual&mulai=lokasi')
             ->assertOk()
             ->assertSee('Susun Sendiri')
             ->assertSee('name="tujuan[]"', false)
             ->assertSee('name="mulai"', false)
             ->assertSee('Lokasi saya sekarang')
+            ->assertSee('data-pratinjau-kosong', false)
             ->assertDontSee('Pilih setidaknya satu tempat tujuan');
+
+        preg_match('/<div class="slip"[^>]*data-pratinjau-daftar[^>]*>/', $response->getContent(), $preview);
+        $this->assertStringContainsString('hidden', $preview[0] ?? '');
     }
 
     public function test_manual_mode_link_preselects_its_destination_without_submitting_the_route(): void
@@ -124,6 +128,24 @@ class RencanaTest extends TestCase
             ->assertSee('name="moda[]" value="jalan" checked', false)
             ->assertDontSee('data-peta-mode="rute"', false)
             ->assertDontSee('Lokasimu belum terbaca.');
+    }
+
+    public function test_manual_mode_shows_selected_destinations_in_the_right_panel_before_building_the_route(): void
+    {
+        $response = $this->get('/rencana?'.http_build_query([
+            'mode' => 'manual',
+            'mulai' => 'lokasi',
+            'tujuan' => ['tujuan-satu', 'tujuan-dua'],
+        ]))->assertOk();
+
+        $panel = substr($response->getContent(), strpos($response->getContent(), '<section class="rencana__hasil"'));
+        $this->assertStringContainsString('Tempat tujuan pilihanmu', $panel);
+        preg_match('/<div class="slip"[^>]*data-pratinjau-daftar[^>]*>/', $panel, $preview);
+        $this->assertNotEmpty($preview);
+        $this->assertStringNotContainsString('hidden', $preview[0]);
+        $this->assertStringContainsString('tujuan-satu', $panel);
+        $this->assertStringContainsString('tujuan-dua', $panel);
+        $this->assertStringNotContainsString('Rutemu muncul di sini', $panel);
     }
 
     public function test_automatic_mode_shows_preferences_but_not_manual_destinations(): void
@@ -143,6 +165,41 @@ class RencanaTest extends TestCase
             ->assertSee('name="durasi"', false)
             ->assertSee('name="moda[]"', false)
             ->assertDontSee('name="tujuan[]"', false);
+    }
+
+    public function test_automatic_mode_accepts_a_custom_duration_between_one_and_twenty_four_hours(): void
+    {
+        $query = http_build_query([
+            'mode' => 'otomatis',
+            'minat' => ['sejarah'],
+            'durasi' => 'kustom',
+            'durasi_kustom' => 5,
+            'moda' => ['motor'],
+            'mulai' => 'awal',
+        ]);
+
+        $this->get('/rencana?'.$query)
+            ->assertOk()
+            ->assertSee('value="kustom" data-durasi-custom-radio checked', false)
+            ->assertSee('name="durasi_kustom" min="1" max="24" step="1"', false)
+            ->assertSee('value="5"', false)
+            ->assertSee('<dd>5 jam</dd>', false);
+    }
+
+    public function test_automatic_mode_rejects_a_custom_duration_above_twenty_four_hours(): void
+    {
+        $query = http_build_query([
+            'mode' => 'otomatis',
+            'minat' => ['sejarah'],
+            'durasi' => 'kustom',
+            'durasi_kustom' => 25,
+            'moda' => ['motor'],
+            'mulai' => 'awal',
+        ]);
+
+        $this->get('/rencana?'.$query)
+            ->assertRedirect()
+            ->assertSessionHasErrors('durasi');
     }
 
     public function test_manual_mode_accepts_selected_destinations_and_transport_without_automatic_preferences(): void
