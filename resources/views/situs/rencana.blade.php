@@ -304,6 +304,7 @@
             </div>
         @else
             @if ($mode === 'manual')
+                <x-foto :berkas="$fotoRute['foto'] ?? 'kesawan.jpg'" :alt="$fotoRute['nama'] ?? 'Tempat wisata di Medan'" style="margin-bottom:28px;width:100%;aspect-ratio:16/10;object-fit:cover" />
                 <h2 id="judul-hasil" style="font-size:2.25rem">Tempat tujuan pilihanmu</h2>
                 <p style="margin-top:12px" data-pratinjau-kosong @if ($tempatTerpilih->isNotEmpty()) hidden @endif>
                     Tempat yang kamu pilih akan muncul di sini.
@@ -327,8 +328,8 @@
                         Pilih salah satu cara penyusunan rute di sebelah kiri untuk memulai.
                     @endif
                 </p>
+                <x-foto :berkas="$fotoRute['foto'] ?? 'kesawan.jpg'" :alt="$fotoRute['nama'] ?? 'Tempat wisata di Medan'" style="margin-top:28px;width:100%;aspect-ratio:16/10;object-fit:cover" />
             @endif
-            <x-foto :berkas="$fotoRute['foto'] ?? 'kesawan.jpg'" :alt="$fotoRute['nama'] ?? 'Tempat wisata di Medan'" style="margin-top:28px;width:100%;aspect-ratio:16/10;object-fit:cover" />
         @endif
     </section>
 </div>

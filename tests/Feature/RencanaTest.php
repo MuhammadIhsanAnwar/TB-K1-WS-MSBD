@@ -146,6 +146,10 @@ class RencanaTest extends TestCase
         $this->assertStringContainsString('tujuan-satu', $panel);
         $this->assertStringContainsString('tujuan-dua', $panel);
         $this->assertStringNotContainsString('Rutemu muncul di sini', $panel);
+        $posisiFoto = strpos($panel, '<img');
+        $posisiJudul = strpos($panel, 'Tempat tujuan pilihanmu');
+        $this->assertNotFalse($posisiFoto);
+        $this->assertLessThan($posisiJudul, $posisiFoto);
     }
 
     public function test_automatic_mode_shows_preferences_but_not_manual_destinations(): void
